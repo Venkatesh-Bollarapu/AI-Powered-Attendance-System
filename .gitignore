@@ -1,0 +1,12 @@
+node_modules/
+.env
+frontend/dist/
+
+__pycache__/
+*.pyc
+ai_engine/logs/*.log
+ai_engine/data/encodings.pickle
+ai_engine/exports/
+ai_engine/screenshots/
+ai_engine/data/unknown_faces/
+ai_engine/logs/sessions/

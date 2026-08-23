@@ -1,4 +1,5 @@
 
+import os
 import cv2
 import numpy as np
 import face_recognition
@@ -6,6 +7,11 @@ import pickle
 import time
 import mediapipe as mp
 import requests
+
+# Point this at your deployed Render URL once the backend is live, e.g.
+#   export BACKEND_API_URL="https://your-app.onrender.com/attendance"
+# Defaults to localhost for local development against `node index.js` or docker-compose.
+BACKEND_API_URL = os.environ.get("BACKEND_API_URL", "http://127.0.0.1:5000/attendance")
 
 mp_face = mp.solutions.face_mesh
 
@@ -146,7 +152,7 @@ for line in text.strip().split("\n"):
     y += 40
 
 try:
-    response = requests.post("http://127.0.0.1:5000/attendance", json=records)
+    response = requests.post(BACKEND_API_URL, json=records)
     if response.status_code == 200:
         print("added to the database successfully")
 except Exception as e:

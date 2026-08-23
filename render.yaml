@@ -1,0 +1,15 @@
+# Render Blueprint - https://render.com/docs/blueprint-spec
+# Deploys only the backend API (Node/Express + MongoDB).
+# ai_engine/ is a local script (needs a webcam) and is not deployed here.
+services:
+  - type: web
+    name: attendance-backend
+    runtime: docker
+    plan: free
+    rootDir: AI-Powered-Attendance-System/backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    envVars:
+      - key: MONGODB_URI
+        sync: false   # set this in the Render dashboard to your MongoDB Atlas connection string
