@@ -1,0 +1,43 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/schibsted-grotesk';
+
+@theme {
+  --color-paper: #f3f5f9;
+  --color-card: #ffffff;
+  --color-ink: #0f1b3d;
+  --color-mute: #56637f;
+  --color-rule: #d8deea;
+  --color-brand: #2339b3;
+  --color-brand-dark: #1a2c8a;
+  --color-brand-soft: #e8ecfb;
+  --color-present: #0f8a4f;
+  --color-present-soft: #e2f5ea;
+  --color-unknown: #b45309;
+  --color-unknown-soft: #fdf0dc;
+  --color-danger: #b42318;
+  --font-display: 'Schibsted Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; background: var(--color-paper); }
+  body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  ::selection { background: color-mix(in oklab, var(--color-brand) 25%, transparent); }
+  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: 6px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: 0.45; }
+  .font-display { letter-spacing: -0.025em; }
+  /* the faint ruled lines of a paper register */
+  .ledger {
+    background-image: linear-gradient(to bottom, transparent calc(100% - 1px), var(--color-rule) 0);
+    background-size: 100% 2.5rem;
+  }
+  input[type='range'] { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 999px; background: var(--color-rule); width: 100%; }
+  input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; height: 18px; width: 18px; border-radius: 50%; background: var(--color-brand); border: 3px solid #fff; box-shadow: 0 0 0 1px var(--color-brand); }
+  input[type='range']::-moz-range-thumb { height: 14px; width: 14px; border-radius: 50%; background: var(--color-brand); border: 3px solid #fff; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+  }
+}

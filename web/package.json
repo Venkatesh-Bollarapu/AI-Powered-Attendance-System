@@ -1,0 +1,27 @@
+{
+  "name": "rollcall-web",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Website for the Python attendance system (React). The Python server (ai_engine/server.py) does the face recognition.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.0",
+    "lucide-react": "^1.87.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^4.7.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}

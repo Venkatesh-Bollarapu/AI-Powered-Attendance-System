@@ -1,12 +1,13 @@
-node_modules/
-.env
-frontend/dist/
-
 __pycache__/
 *.pyc
-ai_engine/logs/*.log
-ai_engine/data/encodings.pickle
-ai_engine/exports/
-ai_engine/screenshots/
-ai_engine/data/unknown_faces/
-ai_engine/logs/sessions/
+.venv/
+venv/
+node_modules/
+.env
+# Face photos and the face database are personal data - never commit them
+ai_engine/data/
+ai_engine/encodings.npz
+ai_engine/encodings.pickle
+ai_engine/attendance_log.csv
+ai_engine/server_data/
+*.zip

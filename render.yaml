@@ -6,7 +6,7 @@ services:
     name: attendance-backend
     runtime: docker
     plan: free
-    rootDir: AI-Powered-Attendance-System/backend
+    rootDir: backend
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /

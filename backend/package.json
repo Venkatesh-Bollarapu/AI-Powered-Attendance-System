@@ -1,0 +1,16 @@
+{
+  "name": "attendance-backend",
+  "version": "1.1.0",
+  "description": "REST API that stores attendance results from the Python face-recognition engine in MongoDB",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.2.1",
+    "mongoose": "^9.0.2"
+  }
+}

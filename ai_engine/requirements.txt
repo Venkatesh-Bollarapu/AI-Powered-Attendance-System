@@ -1,0 +1,21 @@
+# Python 3.9 - 3.12 (newer MediaPipe releases removed the mp.solutions API used here)
+#
+# Install (two commands, no compiler needed):
+#     pip install -r requirements.txt
+#     pip install --no-deps face_recognition
+# (face_recognition is installed with --no-deps on purpose: otherwise pip tries to BUILD dlib from source,
+#  which takes 10+ minutes and needs cmake and a C++ compiler. dlib-bin below is the same dlib, prebuilt.)
+
+opencv-contrib-python==4.11.0.86   # the OpenCV that MediaPipe uses; do NOT also install opencv-python
+mediapipe==0.10.21
+numpy>=1.24,<2
+dlib-bin                           # prebuilt dlib
+face_recognition_models>=0.3.0
+Click>=6.0
+Pillow
+requests>=2.31
+matplotlib>=3.7
+setuptools<81                      # face_recognition_models still imports pkg_resources
+fastapi>=0.110,<0.116              # the web server (server.py)
+uvicorn>=0.29
+python-multipart>=0.0.9            # lets the server receive photos
