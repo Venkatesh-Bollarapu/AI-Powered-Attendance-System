@@ -50,17 +50,16 @@ Finished classes are also sent to the Node + MongoDB backend when it is running 
 
 ### Put it online (so nothing has to run on your computer)
 
-GitHub Pages can only host the screen, so the Python server needs its own free home. The files in `deploy/huggingface/` run it on a free Hugging Face Space (2 CPU, 16 GB RAM):
+GitHub Pages can only host the screen, so the Python server needs its own free home. `deploy/Dockerfile` runs it on **Render** (free, no credit card):
 
-1. Create a Space at huggingface.co/new-space: SDK **Docker**, hardware **CPU basic (free)**, visibility **Public**.
-2. Upload the two files from `deploy/huggingface/` (`Dockerfile` and `README.md`) to the Space. The Dockerfile downloads this repo from GitHub, builds the website and starts `ai_engine/server.py`.
-3. Space -> Settings -> **Variables and secrets** -> new **Secret** named `ATTENDANCE_KEY` with a code of your choice. With it set, faces and names are only shown to people who know the code.
-4. Open `https://<your-name>-<space-name>.hf.space`: that address already serves the website and the Python server together.
-5. For the GitHub Pages copy too: repo -> Settings -> Secrets and variables -> Actions -> **Variables** -> new variable `SERVER_URL` = the `.hf.space` address (no trailing slash), then run the "Deploy website" workflow again.
+1. Sign up at render.com with your GitHub account.
+2. **New -> Web Service**, pick this repo (public). Name `rollcall-attendance`, region nearest to you, branch `main`.
+3. **Language: Docker**, **Dockerfile Path: `deploy/Dockerfile`**, **Instance type: Free**.
+4. Under **Environment Variables** add `ATTENDANCE_KEY` = an access code of your choice. With it set, faces and names are only shown to people who know the code.
+5. **Create Web Service** and wait about 10 minutes for the first build. Then open `https://rollcall-attendance.onrender.com` (the address Render shows): it serves the website and the Python server together.
+6. For the GitHub Pages copy too: repo -> Settings -> Secrets and variables -> Actions -> **Variables** -> new variable `SERVER_URL` = that `onrender.com` address (no trailing slash), then run the "Deploy website" workflow again.
 
-What to expect on the free plan: the Space sleeps when nobody uses it and takes about a minute to wake up (the website shows a "waking up" screen). Its disk is not permanent, so people you enrolled can disappear when it restarts or is rebuilt; enrolment takes one photo, so re-adding is quick. To keep them for good, use paid persistent storage or add a database. Each camera picture travels to the server over the internet, so recognition runs slower than on your own computer.
-
-To get new code after you push to GitHub: Space -> Settings -> **Factory rebuild**.
+What to expect on the free plan: it has 512 MB RAM and a very small slice of a CPU, so recognition is slower than on your own computer (each camera picture also travels over the internet). The server sleeps after 15 minutes without visitors and needs about a minute to wake up (the website shows a "waking up" screen). Its disk is not permanent, so people you enrolled can disappear when it restarts or redeploys; enrolment takes one photo, so re-adding is quick. For steady speed and kept data, a paid instance with a disk (or a database) is the next step.
 
 ### Running only on your own computer
 

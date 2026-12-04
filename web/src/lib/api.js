@@ -9,7 +9,7 @@ export const DEFAULT_SERVER = BUILT_IN === undefined ? 'http://localhost:8000' :
 /** Where the Python server is: the address saved in this browser, else the built-in one. When the server serves this page itself, it is the same address. */
 export const serverBase = () => {
   try { const v = localStorage.getItem(KEY); if (v) return v.replace(/\/+$/, '') } catch { /* ignore */ }
-  if (window.location.port === '8000' || window.location.hostname.endsWith('.hf.space')) return ''
+  if (window.location.port === '8000' || /\.(onrender\.com|hf\.space)$/.test(window.location.hostname)) return ''
   return DEFAULT_SERVER
 }
 export const setServerBase = (v) => { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY) } catch { /* ignore */ } }
