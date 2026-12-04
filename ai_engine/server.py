@@ -32,6 +32,21 @@ DB_URL = os.environ.get("ATTENDANCE_API_URL", "http://127.0.0.1:5000/attendance"
 ACCESS_KEY = os.environ.get("ATTENDANCE_KEY", "")   # optional access code; when set, every /api call except /api/health needs it
 MAX_SIDE = 1280
 LOCK = threading.RLock()                         # the face models are not thread safe
+READY = threading.Event()                        # set once the face engines are loaded and warmed up
+
+
+def warm_up():
+    """Load the face engines right at start-up, so the first camera pictures are not slow (on a small free server
+    the first load takes a while)."""
+    try:
+        with LOCK:
+            blank = np.zeros((240, 320, 3), np.uint8)
+            for kind in ("live", "still"):
+                engine(kind).locate(blank)
+    except Exception as exc:  # noqa: BLE001 - never stop the server because of the warm-up
+        print("warm-up failed:", exc)
+    finally:
+        READY.set()
 
 
 def today():
@@ -157,7 +172,12 @@ async def private_network(request, call_next):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "engine": "python", "opencv": cv2.__version__, "people": len(store.people), "database": bool(DB_URL), "locked": bool(ACCESS_KEY)}
+    return {"ok": True, "engine": "python", "opencv": cv2.__version__, "people": len(store.people), "database": bool(DB_URL), "locked": bool(ACCESS_KEY), "ready": READY.is_set()}
+
+
+@app.on_event("startup")
+def start_warm_up():
+    threading.Thread(target=warm_up, daemon=True).start()
 
 
 @app.get("/api/auth")
@@ -223,7 +243,7 @@ def client_state(cid):
     now = time.time()
     for k in [k for k, v in CLIENTS.items() if now - v["seen"] > 300]:
         del CLIENTS[k]
-    st = CLIENTS.setdefault(cid, {"stack": fu.FrameStacker(4), "conf": Confirmer(2), "seen": now})
+    st = CLIENTS.setdefault(cid, {"stack": fu.FrameStacker(4), "conf": Confirmer(2), "tracker": fu.FaceTracker(), "seen": now})
     st["seen"] = now
     return st
 
@@ -277,10 +297,15 @@ def recognize(image: UploadFile = File(...), lowlight: str = Form("auto"), toler
         averaged = st["stack"].add(img) if st["stack"].n > 1 else img
         dark = lowlight == "on" or (lowlight == "auto" and brightness < 90.0)
         src = averaged if dark and st["stack"].n > 1 else img
-        boxes, encs, boosted = engine("live").detect_and_encode(src, lowlight)
+        eng = engine("live")
+        frame, boosted = fu.auto_enhance(src, lowlight)
+        boxes = eng.locate(frame)
+
+        def describe(sub):                       # the slow step, only for faces that need it
+            return [match(enc, tolerance) for enc in eng.encode(frame, sub)]
+        who = st["tracker"].resolve(boxes, describe)
         faces, recognised = [], []
-        for (top, right, bottom, left), enc in zip(boxes, encs):
-            pid, dist = match(enc, tolerance)
+        for (top, right, bottom, left), (pid, dist, _) in zip(boxes, who):
             p = person_by_id(pid) if pid else None
             faces.append({"box": {"x": left, "y": top, "w": right - left, "h": bottom - top}, "id": pid, "name": p["name"] if p else None, "distance": round(dist, 3) if dist != float("inf") else None})
             if p:

@@ -106,3 +106,47 @@ class TestDatabase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFaceTracker(unittest.TestCase):
+    """The tracker saves the slow 'describe the face' step while a face stays where it is."""
+
+    def setUp(self):
+        self.calls = []
+
+    def describe(self, boxes):
+        self.calls.append(len(boxes))
+        return [("anna", 0.3) for _ in boxes]
+
+    def test_overlap(self):
+        self.assertEqual(fu.box_overlap((0, 10, 10, 0), (0, 10, 10, 0)), 1.0)
+        self.assertEqual(fu.box_overlap((0, 10, 10, 0), (20, 30, 30, 20)), 0.0)
+        self.assertAlmostEqual(fu.box_overlap((0, 10, 10, 0), (0, 15, 10, 5)), 1 / 3, places=3)
+
+    def test_a_face_that_stays_is_described_only_now_and_then(self):
+        t = fu.FaceTracker(recheck=5)
+        fresh = [t.resolve([(10, 110, 110, 10)], self.describe)[0][2] for _ in range(11)]
+        self.assertEqual(fresh, [True, False, False, False, False, True, False, False, False, False, True])
+        self.assertEqual(self.calls, [1, 1, 1])
+
+    def test_a_small_move_keeps_the_name_but_a_new_face_is_described_at_once(self):
+        t = fu.FaceTracker()
+        t.resolve([(10, 110, 110, 10)], self.describe)
+        out = t.resolve([(12, 114, 112, 14), (200, 300, 300, 200)], self.describe)
+        self.assertEqual([o[0] for o in out], ["anna", "anna"])
+        self.assertEqual([o[2] for o in out], [False, True])      # the moved face re-uses its name, the new one is looked at
+
+    def test_two_people_are_not_mixed_up(self):
+        t = fu.FaceTracker()
+        names = iter(["anna", "ben"])
+        t.resolve([(10, 110, 110, 10), (10, 310, 110, 210)], lambda bs: [(next(names), 0.2) for _ in bs])
+        out = t.resolve([(10, 312, 110, 212), (10, 112, 110, 12)], self.describe)    # order swapped in the list
+        self.assertEqual([o[0] for o in out], ["ben", "anna"])
+
+    def test_unknown_faces_are_checked_again_sooner_and_no_face_clears_everything(self):
+        t = fu.FaceTracker(recheck=5, recheck_unknown=2)
+        unk = lambda bs: [(None, 0.9) for _ in bs]
+        fresh = [t.resolve([(10, 110, 110, 10)], unk)[0][2] for _ in range(5)]
+        self.assertEqual(fresh, [True, False, True, False, True])
+        t.resolve([], unk)
+        self.assertTrue(t.resolve([(10, 110, 110, 10)], unk)[0][2])      # forgotten while nobody was in view

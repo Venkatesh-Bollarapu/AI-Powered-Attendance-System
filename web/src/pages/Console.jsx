@@ -74,6 +74,15 @@ function Connecting() {
   )
 }
 
+function Warming() {
+  return (
+    <Panel className="mx-auto max-w-2xl">
+      <h1 className="flex items-center gap-2 font-display text-2xl font-bold"><Loader2 className="animate-spin text-brand" size={22} /> Loading the face engine</h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-mute">The Python server is awake and is loading OpenCV, MediaPipe and dlib. After a sleep this takes up to a minute on the free server. The camera opens by itself when it is ready.</p>
+    </Panel>
+  )
+}
+
 function Locked({ onDone }) {
   const [code, setCode] = useState('')
   const [tried, setTried] = useState(Boolean(accessCode()))
@@ -153,7 +162,7 @@ export default function Console() {
             <a href="#/" className="flex items-center gap-2 text-sm text-mute transition hover:text-ink" aria-label="Back to home"><ArrowLeft size={18} /><span className="hidden sm:inline">Home</span></a>
             <Brand />
           </div>
-          {server.online && !server.locked && (
+          {server.online && !server.locked && server.info?.ready !== false && (
             <div role="tablist" aria-label="Sections" className="order-last flex w-full rounded-lg border border-rule bg-card p-1 text-sm sm:order-none sm:w-auto">
               {tabs.map(([id, label]) => (
                 <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
@@ -163,14 +172,14 @@ export default function Console() {
           )}
           <div className="flex items-center justify-end gap-2">
             <span className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${server.online && !server.locked ? 'border-present/30 bg-present-soft text-present' : 'border-unknown/30 bg-unknown-soft text-unknown'}`} role="status">
-              <span className={`size-2 rounded-full ${server.online && !server.locked ? 'bg-present' : 'bg-unknown'}`} />{server.locked ? 'Access code needed' : server.online ? 'Python server connected' : server.checked ? (isLocal() ? 'Server not running' : 'Server asleep') : 'Checking…'}
+              <span className={`size-2 rounded-full ${server.online && !server.locked ? 'bg-present' : 'bg-unknown'}`} />{server.locked ? 'Access code needed' : server.online && server.info?.ready === false ? 'Loading face engine' : server.online ? 'Python server connected' : server.checked ? (isLocal() ? 'Server not running' : 'Server asleep') : 'Checking…'}
             </span>
             {cam === 'on' && <button onClick={stopCamera} className="hidden items-center gap-2 rounded-lg border border-rule bg-card px-3 py-1.5 text-sm text-mute hover:text-ink sm:inline-flex"><CameraOff size={16} /> Stop</button>}
           </div>
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6">
-        {!server.online ? (server.checked ? <Offline onRetry={check} /> : <Connecting />) : server.locked ? <Locked onDone={check} /> : (
+        {!server.online ? (server.checked ? <Offline onRetry={check} /> : <Connecting />) : server.locked ? <Locked onDone={check} /> : server.info?.ready === false ? <Warming /> : (
           <>
             <div className={tab === 'attendance' ? '' : 'hidden'}><AttendanceTab {...shared} active={tab === 'attendance'} goPeople={() => setTab('people')} /></div>
             <div className={tab === 'people' ? '' : 'hidden'}><PeopleTab {...shared} /></div>

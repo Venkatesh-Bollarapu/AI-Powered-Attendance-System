@@ -43,6 +43,50 @@ def auto_enhance(frame_bgr, mode="auto", threshold=90.0):
     return frame_bgr, False
 
 
+def box_overlap(a, b):
+    """How much two (top, right, bottom, left) boxes overlap: 0 = not at all, 1 = identical."""
+    t, r, bo, l = max(a[0], b[0]), min(a[1], b[1]), min(a[2], b[2]), max(a[3], b[3])
+    inter = max(r - l, 0) * max(bo - t, 0)
+    union = (a[1] - a[3]) * (a[2] - a[0]) + (b[1] - b[3]) * (b[2] - b[0]) - inter
+    return inter / union if union > 0 else 0.0
+
+
+class FaceTracker:
+    """Remembers who a face is while it stays in the same place, so the slow description step is not repeated for
+    every picture. A known face is looked at again every `recheck` pictures (an unknown one every `recheck_unknown`),
+    so a mistake or a person swapping seats is corrected within a moment. New faces are always described at once."""
+
+    def __init__(self, recheck=5, recheck_unknown=2, min_overlap=0.4):
+        self.recheck, self.recheck_unknown, self.min_overlap = recheck, recheck_unknown, min_overlap
+        self.tracks = []
+
+    def resolve(self, boxes, describe):
+        """boxes: face boxes in this picture. describe(list_of_boxes) -> [(id_or_None, distance)] for those boxes.
+        Returns [(id_or_None, distance, looked_at_again?)] in the same order as `boxes`."""
+        old, taken = self.tracks, set()
+        out, new, todo = [None] * len(boxes), [None] * len(boxes), []
+        for i, box in enumerate(boxes):
+            best, best_o = None, self.min_overlap
+            for j, t in enumerate(old):
+                o = box_overlap(box, t["box"]) if j not in taken else 0.0
+                if o >= best_o:
+                    best, best_o = j, o
+            if best is not None:
+                taken.add(best)
+                t = old[best]
+                if t["age"] < (self.recheck if t["id"] is not None else self.recheck_unknown):
+                    out[i] = (t["id"], t["dist"], False)
+                    new[i] = {"box": box, "id": t["id"], "dist": t["dist"], "age": t["age"] + 1}
+                    continue
+            todo.append(i)
+        if todo:
+            for i, (pid, dist) in zip(todo, describe([boxes[i] for i in todo])):
+                out[i] = (pid, dist, True)
+                new[i] = {"box": boxes[i], "id": pid, "dist": dist, "age": 1}
+        self.tracks = new
+        return out
+
+
 class FrameStacker:
     """Averages the last few frames of a live camera (a rolling window) to remove sensor grain.
 
@@ -207,14 +251,17 @@ class FaceEngine:
                           int(min(ys.max() + py, h - 1)), int(max(xs.min() - px, 0))))
         return boxes
 
+    def encode(self, frame_bgr, boxes):
+        """The 128 numbers that describe each face box (the slow step: about 90% of the time per picture)."""
+        return self._fr.face_encodings(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB), boxes) if boxes else []
+
     def detect_and_encode(self, frame_bgr, lowlight=None):
         """-> (boxes, 128-d encodings, boosted?) for every face found in the frame."""
         frame, boosted = auto_enhance(frame_bgr, lowlight or self.lowlight)
         boxes = self.locate(frame)
         if not boxes:
             return [], [], boosted
-        encs = self._fr.face_encodings(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), boxes)
-        return boxes, encs, boosted
+        return boxes, self.encode(frame, boxes), boosted
 
     def identify(self, frame_bgr, lowlight=None):
         """-> (list of (box, name, distance), boosted?)."""

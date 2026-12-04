@@ -14,6 +14,7 @@ const CLIENT = Math.random().toString(36).slice(2)   // tells the server which b
 
 export default function AttendanceTab({ people, sessions, refreshSessions, settings, setSettings, cam, camError, canBrighten, startCamera, videoRef, active, goPeople }) {
   const canvas = useRef(null)
+  const latest = useRef({ faces: [], at: 0 })   // newest faces from the server; the video itself is drawn separately, so it stays smooth
   const [stats, setStats] = useState({ faces: 0, ms: 0, brightness: null, boosted: false, stacked: false, unknown: 0 })
   const [session, setSession] = useState({ running: false })
   const [error, setError] = useState('')
@@ -43,7 +44,6 @@ export default function AttendanceTab({ people, sessions, refreshSessions, setti
     let alive = true
     const cap = document.createElement('canvas'); cap.width = W; cap.height = H
     const cctx = cap.getContext('2d', { willReadFrequently: true })
-    const disp = canvas.current.getContext('2d')
     ;(async () => {
       while (alive) {
         const v = videoRef.current
@@ -58,21 +58,9 @@ export default function AttendanceTab({ people, sessions, refreshSessions, setti
         } catch (e) { setError(e.message); await sleep(1000); continue }
         if (!alive) break
         const ms = Math.round(performance.now() - t0)
-        disp.save(); disp.translate(W, 0); disp.scale(-1, 1); disp.drawImage(cap, 0, 0); disp.restore()   // mirrored view
-        disp.font = '600 15px "Inter Variable", system-ui, sans-serif'
         let unknown = 0
-        for (const f of res.faces) {
-          const { x, y, w, h } = f.box
-          const mx = W - (x + w)
-          const colour = f.name ? '#0f8a4f' : '#b45309'
-          disp.lineWidth = 3; disp.strokeStyle = colour
-          disp.strokeRect(mx, y, w, h)
-          const label = f.name || 'Unknown'
-          const tw = disp.measureText(label).width + 16
-          disp.fillStyle = colour; disp.fillRect(mx - 1.5, y - 26, tw, 26)
-          disp.fillStyle = '#fff'; disp.fillText(label, mx + 6, y - 7)
-          if (!f.name) unknown++
-        }
+        for (const f of res.faces) if (!f.name) unknown++
+        latest.current = { faces: res.faces, at: performance.now() }
         setStats({ faces: res.faces.length, ms, brightness: res.brightness, boosted: res.boosted, stacked: res.stacked, unknown })
         apply(res.session)
         await sleep(30)
@@ -80,6 +68,37 @@ export default function AttendanceTab({ people, sessions, refreshSessions, setti
     })()
     return () => { alive = false }
   }, [active, running, cam, videoRef, apply])
+
+  // the picture on screen: the live camera drawn at full speed, with the newest faces from the server on top
+  useEffect(() => {
+    if (!(active || running) || cam !== 'on') return
+    const disp = canvas.current.getContext('2d')
+    let raf = 0
+    const frame = () => {
+      const v = videoRef.current
+      if (v && v.readyState >= 2) {
+        disp.save(); disp.translate(W, 0); disp.scale(-1, 1); drawCover(disp, v); disp.restore()   // mirrored view
+        const { faces, at } = latest.current
+        if (performance.now() - at < 2500) {                  // do not keep old boxes when the server stops answering
+          disp.font = '600 15px "Inter Variable", system-ui, sans-serif'
+          for (const f of faces) {
+            const { x, y, w, h } = f.box
+            const mx = W - (x + w)
+            const colour = f.name ? '#0f8a4f' : '#b45309'
+            disp.lineWidth = 3; disp.strokeStyle = colour
+            disp.strokeRect(mx, y, w, h)
+            const label = f.name || 'Unknown'
+            const tw = disp.measureText(label).width + 16
+            disp.fillStyle = colour; disp.fillRect(mx - 1.5, y - 26, tw, 26)
+            disp.fillStyle = '#fff'; disp.fillText(label, mx + 6, y - 7)
+          }
+        }
+      }
+      raf = requestAnimationFrame(frame)
+    }
+    raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
+  }, [active, running, cam, videoRef])
 
   const download = async () => {
     try {
