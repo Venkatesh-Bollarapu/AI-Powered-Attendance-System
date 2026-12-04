@@ -44,3 +44,39 @@ class TestApi(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAccessCode(unittest.TestCase):
+    """With ATTENDANCE_KEY set, the API shows faces and names only to people who know the code."""
+
+    def setUp(self):
+        self.c = TestClient(server.app)
+        self._old = server.ACCESS_KEY
+        server.ACCESS_KEY = "secret-code"
+
+    def tearDown(self):
+        server.ACCESS_KEY = self._old
+
+    def test_health_is_open_and_says_it_is_locked(self):
+        h = self.c.get("/api/health").json()
+        self.assertTrue(h["ok"])
+        self.assertTrue(h["locked"])
+
+    def test_everything_else_needs_the_code(self):
+        for path in ("/api/auth", "/api/people", "/api/sessions", "/api/sessions.csv"):
+            self.assertEqual(self.c.get(path).status_code, 401, path)
+        self.assertEqual(self.c.get("/api/people", headers={"X-Access-Key": "wrong"}).status_code, 401)
+        self.assertEqual(self.c.get("/api/people", headers={"X-Access-Key": "secret-code"}).status_code, 200)
+        self.assertEqual(self.c.get("/api/auth", headers={"X-Access-Key": "secret-code"}).json(), {"ok": True})
+
+    def test_the_401_answer_still_carries_cors_headers(self):
+        r = self.c.get("/api/people", headers={"Origin": "https://example.github.io"})
+        self.assertEqual(r.status_code, 401)
+        self.assertEqual(r.headers.get("access-control-allow-origin"), "*")
+
+    def test_preflight_is_not_blocked(self):
+        r = self.c.options("/api/people", headers={"Origin": "https://example.github.io", "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "x-access-key"})
+        self.assertEqual(r.status_code, 200)
+
+    def test_code_with_odd_characters_does_not_crash(self):
+        self.assertEqual(self.c.get("/api/people", headers={"X-Access-Key": "caf\xe9".encode("latin-1")}).status_code, 401)

@@ -48,14 +48,28 @@ Then in the website:
 
 Finished classes are also sent to the Node + MongoDB backend when it is running (see "Save to MongoDB" below). Use `python server.py --no-api` to turn that off.
 
-### The hosted website (GitHub Pages)
+### Put it online (so nothing has to run on your computer)
 
-The workflow `.github/workflows/deploy-web.yml` publishes the website to `https://venkatesh-bollarapu.github.io/AI-Powered-Attendance-System/` (repo -> Settings -> Pages -> Source: **GitHub Actions**). GitHub Pages can only host the screen, not Python, so that page still needs `python server.py` running on **your own computer**; it then connects to `http://localhost:8000`. Chrome may ask permission to reach local devices. `web/netlify.toml` and `web/vercel.json` are included for Netlify or Vercel.
+GitHub Pages can only host the screen, so the Python server needs its own free home. The files in `deploy/huggingface/` run it on a free Hugging Face Space (2 CPU, 16 GB RAM):
+
+1. Create a Space at huggingface.co/new-space: SDK **Docker**, hardware **CPU basic (free)**, visibility **Public**.
+2. Upload the two files from `deploy/huggingface/` (`Dockerfile` and `README.md`) to the Space. The Dockerfile downloads this repo from GitHub, builds the website and starts `ai_engine/server.py`.
+3. Space -> Settings -> **Variables and secrets** -> new **Secret** named `ATTENDANCE_KEY` with a code of your choice. With it set, faces and names are only shown to people who know the code.
+4. Open `https://<your-name>-<space-name>.hf.space`: that address already serves the website and the Python server together.
+5. For the GitHub Pages copy too: repo -> Settings -> Secrets and variables -> Actions -> **Variables** -> new variable `SERVER_URL` = the `.hf.space` address (no trailing slash), then run the "Deploy website" workflow again.
+
+What to expect on the free plan: the Space sleeps when nobody uses it and takes about a minute to wake up (the website shows a "waking up" screen). Its disk is not permanent, so people you enrolled can disappear when it restarts or is rebuilt; enrolment takes one photo, so re-adding is quick. To keep them for good, use paid persistent storage or add a database. Each camera picture travels to the server over the internet, so recognition runs slower than on your own computer.
+
+To get new code after you push to GitHub: Space -> Settings -> **Factory rebuild**.
+
+### Running only on your own computer
+
+The GitHub Pages copy also works with `python server.py` on your own computer: it then connects to `http://localhost:8000`. Chrome may ask permission to reach local devices. `web/netlify.toml` and `web/vercel.json` are included for Netlify or Vercel.
 
 ### Honest limits
 
 - Face recognition can be wrong, especially in poor light or between look-alikes. Use it as a convenience (a class register), not as security. There is no liveness check, so a printed photo can fool it.
-- The server has no login. Run it on your own computer or a trusted network; do not expose it to the internet as it is.
+- The server has no accounts. On the internet, set `ATTENDANCE_KEY` (one shared access code); without it, anyone who finds the address can see and delete the enrolled people. On your own computer you do not need it.
 - One photo plus variations cannot create new head angles or expressions; add a second photo for anyone who is missed.
 
 ---

@@ -6,6 +6,7 @@ low-light boost, frame stacking and the one-photo augmentation. Results can also
 """
 import argparse
 import base64
+import hmac
 import json
 import os
 import threading
@@ -18,7 +19,7 @@ import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 import face_utils as fu
@@ -28,6 +29,7 @@ ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("ATTENDANCE_DATA", ROOT / "server_data"))
 WEB_DIST = ROOT.parent / "web" / "dist"
 DB_URL = os.environ.get("ATTENDANCE_API_URL", "http://127.0.0.1:5000/attendance")   # the Node + MongoDB backend; "" = off
+ACCESS_KEY = os.environ.get("ATTENDANCE_KEY", "")   # optional access code; when set, every /api call except /api/health needs it
 MAX_SIDE = 1280
 LOCK = threading.RLock()                         # the face models are not thread safe
 
@@ -130,6 +132,18 @@ def person_by_id(pid):
 
 # ---------------------------------------------------------------------------------------------------- app
 app = FastAPI(title="Rollcall attendance API (Python)")
+
+
+@app.middleware("http")
+async def access_code(request, call_next):
+    """If ATTENDANCE_KEY is set (do this when the server is on the internet), faces and names are only
+    shown to people who know the code. Added before CORS so that even the 401 answer reaches the website."""
+    if ACCESS_KEY and request.method != "OPTIONS" and request.url.path.startswith("/api/") and request.url.path != "/api/health":
+        if not hmac.compare_digest(request.headers.get("x-access-key", "").encode(), ACCESS_KEY.encode()):
+            return JSONResponse({"detail": "This server needs the access code."}, status_code=401)
+    return await call_next(request)
+
+
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
@@ -143,7 +157,13 @@ async def private_network(request, call_next):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "engine": "python", "opencv": cv2.__version__, "people": len(store.people), "database": bool(DB_URL)}
+    return {"ok": True, "engine": "python", "opencv": cv2.__version__, "people": len(store.people), "database": bool(DB_URL), "locked": bool(ACCESS_KEY)}
+
+
+@app.get("/api/auth")
+def auth():
+    """Answers 200 only if the access code (if any) is right; the website uses it to check the code."""
+    return {"ok": True}
 
 
 @app.get("/api/people")
